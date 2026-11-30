@@ -62,13 +62,25 @@ button:active:not(:disabled){transform:scale(.97)}
 .bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .4s ease}
 button.danger{color:var(--bad)}
 button:disabled{opacity:.5;cursor:default}
-main{max-width:1280px;margin:0 auto;padding:20px 24px 80px}
-.drop{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;background:var(--panel);cursor:pointer;transition:.15s}
-.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
-.drop b{font-size:15px}
-.drop p{margin:6px 0 0;color:var(--muted)}
-.summary{display:flex;gap:20px;align-items:center;margin:20px 0 12px;flex-wrap:wrap}
-.summary .stat{font-size:13px;color:var(--muted)} .summary .stat b{color:var(--ink);font-size:16px;margin-left:4px}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 120px}
+/* command bar: floats centred at the bottom, always in reach */
+.cmd{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;
+  width:max-content;max-width:calc(100% - 32px);padding:8px;background:var(--panel);border:1px solid var(--line);
+  border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.22)}
+.cmd button,.cmd select{border-radius:999px;white-space:nowrap}
+.cmd .add{font-weight:600;padding:7px 15px}
+.cmd .stats{display:flex;gap:14px;padding:0 6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.cmd .stats b{color:var(--ink);margin-left:4px}
+.cmd .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 0}
+.cmd select{width:auto;padding:7px 12px}
+.cmd #selInfo:empty{display:none}
+/* drop invoices anywhere on the page */
+.dropzone{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 80%,transparent);
+  backdrop-filter:blur(3px);pointer-events:none}
+.dropzone.on{display:grid}
+.dropzone div{border:2px dashed var(--ink);border-radius:18px;padding:40px 56px;background:var(--panel);font-size:17px;font-weight:600;text-align:center}
+.dropzone small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:6px}
+.empty .addBig{margin-top:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);overflow:hidden}
 .card.generated{opacity:.7}
 .preview{border-right:1px solid var(--line);background:var(--bg);min-height:520px}
@@ -90,7 +102,8 @@ input.missing{border-color:var(--bad)}
 .result{background:var(--ok-bg);color:var(--ok);border-radius:14px;padding:16px 18px;margin:16px 0}
 .result a{color:inherit;font-weight:600}
 .result ul{margin:8px 0 0;padding-left:18px}
-.empty{color:var(--muted);text-align:center;padding:40px}
+.empty{color:var(--muted);text-align:center;padding:90px 20px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;width:min(640px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog .body{padding:18px 20px} dialog h2{margin:0 0 12px;font-size:16px}
@@ -99,7 +112,8 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;bor
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
 .toast.show{opacity:1}
 @media (max-width:900px){ .card{grid-template-columns:1fr} .preview{border-right:0;border-bottom:1px solid var(--line);min-height:360px} .preview iframe{min-height:360px}
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr))} label.c2,label.c3,label.c4,label.c6,.section{grid-column:span 2} main{padding:16px} header{width:calc(100% - 32px)}}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))} label.c2,label.c3,label.c4,label.c6,.section{grid-column:span 2} main{padding:16px 16px 190px} header{width:calc(100% - 32px)}
+  .cmd{flex-wrap:wrap;justify-content:center;border-radius:20px;width:calc(100% - 32px)} .cmd .sep{display:none} .cmd .stats{width:100%;justify-content:center}}
 @media (max-width:640px){ header h1{font-size:15px} .profileBtn .name,.profileBtn .chev{display:none} .profileBtn{padding:3px} .sigLink .label{display:none} }
 </style>
 </head>
@@ -127,33 +141,29 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;bor
   </div>
 </header>
 <main>
-  <div class="drop" id="drop">
-    <b>Drop invoice PDFs here</b>
-    <p>or click to choose files. Each invoice is read and pre-filled; check the details, then generate the requisitions and import sheet.</p>
-    <input type="file" id="fileInput" accept="application/pdf" multiple hidden>
-  </div>
+  <input type="file" id="fileInput" accept="application/pdf" multiple hidden>
   <div id="busy" class="working" hidden><span class="spin"></span>
     <div class="txt"><b id="busyText"></b><span class="hint" id="busyHint"></span><div class="bar"><i id="busyBar"></i></div></div></div>
   <div id="result"></div>
 
-  <div class="summary">
-    <span class="stat">Invoices<b id="count">0</b></span>
-    <span class="stat">Total<b id="total">R 0.00</b></span>
-    <span class="stat">Ready<b id="ready">0</b></span>
-    <span class="spacer"></span>
-    <span class="stat" id="selInfo"></span>
-    <label style="flex-direction:row;align-items:center;gap:6px;text-transform:none;font-size:13px;letter-spacing:0">Requisitions:
-      <select id="groupSel" style="width:auto">
-        <option value="supplier">One per supplier</option>
-        <option value="all">All invoices on one requisition</option>
-        <option value="invoice">One per invoice</option>
-      </select></label>
-    <button class="primary" id="reqBtn">Make payment requisition</button>
-    <button class="primary" id="impBtn">Make import sheet</button>
-  </div>
   <div id="list"></div>
   <details id="pastBox" style="margin-top:24px"><summary style="cursor:pointer;font-weight:600">My previous downloads</summary><div id="past" class="hint" style="margin-top:8px"></div></details>
 </main>
+
+<div class="cmd" id="cmd" role="toolbar" aria-label="Commands">
+  <button class="add" id="addBtn" title="Add invoice PDFs (or drop them anywhere)">＋ Add invoices</button>
+  <span class="sep"></span>
+  <span class="stats"><span>Invoices<b id="count">0</b></span><span>Total<b id="total">R 0.00</b></span><span>Ready<b id="ready">0</b></span><span id="selInfo"></span></span>
+  <span class="sep"></span>
+  <select id="groupSel" title="How to group invoices into requisitions">
+    <option value="supplier">One per supplier</option>
+    <option value="all">All on one requisition</option>
+    <option value="invoice">One per invoice</option>
+  </select>
+  <button class="primary" id="reqBtn">Make payment requisition</button>
+  <button class="primary" id="impBtn">Make import sheet</button>
+</div>
+<div class="dropzone" id="dropzone"><div>Drop invoice PDFs to add them<small>Each one is read and pre-filled for you to check</small></div></div>
 
 <dialog id="settingsDlg">
   <form method="dialog">
@@ -274,7 +284,7 @@ function card(it){
 
 function render(){
   const items = state.items, list = $('#list');
-  if(!items.length) list.innerHTML = '<div class="empty">No invoices yet.</div>';
+  if(!items.length){ list.innerHTML = '<div class="empty"><b>No invoices yet</b>Drop invoice PDFs anywhere on this page, or<br><button class="primary addBig" onclick="$(\'#fileInput\').click()">＋ Add invoices</button></div>'; }
   else {
     // update cards in place: rebuilding them would reload every invoice preview
     list.querySelector('.empty')?.remove();
@@ -399,11 +409,16 @@ function working(btn, title, hint){
 }
 
 // upload
-const drop = $('#drop'), input = $('#fileInput');
-drop.onclick = () => input.click();
-['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop', e => upload(e.dataTransfer.files));
+const input = $('#fileInput'), dz = $('#dropzone');
+$('#addBtn').onclick = () => input.click();
+let dragDepth = 0;  // dragenter/leave fire for every child element, so count them
+const hasFiles = e => [...(e.dataTransfer?.types||[])].includes('Files');
+document.addEventListener('dragenter', e => { if(!hasFiles(e)) return; e.preventDefault(); dragDepth++; dz.classList.add('on'); });
+document.addEventListener('dragover', e => { if(hasFiles(e)) e.preventDefault(); });
+document.addEventListener('dragleave', e => { if(hasFiles(e) && --dragDepth <= 0){ dragDepth = 0; dz.classList.remove('on'); } });
+document.addEventListener('drop', e => { if(!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; dz.classList.remove('on');
+  if(e.target.closest('dialog')) return;  // the signing dialogs handle their own files
+  upload(e.dataTransfer.files); });
 input.onchange = () => { upload(input.files); input.value=''; };
 async function upload(files){
   files = [...files].filter(f=>f.name.toLowerCase().endsWith('.pdf'));
