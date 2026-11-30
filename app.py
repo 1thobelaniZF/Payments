@@ -66,7 +66,9 @@ app.jinja_loader = jinja2.FileSystemLoader(PAGE_DIRS)
 
 def page(name):
     folder = next((d for d in PAGE_DIRS if os.path.exists(os.path.join(d, name))), PAGE_DIRS[0])
-    return send_from_directory(folder, name)
+    with open(os.path.join(folder, name), encoding="utf-8") as f:
+        html = f.read()  # sent as-is (not a Jinja template), apart from the icon version tag
+    return app.response_class(html.replace("{{ icon_v }}", app.jinja_env.globals["icon_v"]), mimetype="text/html")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",

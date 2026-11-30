@@ -18,11 +18,33 @@ try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-header{position:sticky;top:12px;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
-  max-width:1232px;margin:12px auto 0;width:calc(100% - 48px);padding:8px 10px 8px 12px;background:var(--panel);
-  border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
-header h1{font-size:17px;margin:0;font-weight:650;text-align:center;white-space:nowrap}
-.nav-left{display:flex;align-items:center;gap:8px}
+header.cmd{position:sticky;top:12px;z-index:6;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  max-width:1232px;margin:12px auto 0;width:calc(100% - 48px);padding:7px;background:var(--panel);
+  border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.cmd button,.cmd select{border-radius:999px;white-space:nowrap}
+.cmd .add{font-weight:600;padding:7px 15px}
+.cmd .stats{display:flex;gap:12px;padding:0 4px;font-size:13px;color:var(--muted);white-space:nowrap}
+.cmd .stats b{color:var(--ink);margin-left:4px}
+.cmd .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 2px}
+.cmd select{width:auto;padding:7px 12px}
+.cmd .profile{margin-left:auto}
+.cmd #selInfo:empty{display:none}
+.kbar{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;color:var(--muted);background:var(--field);text-align:left;padding:7px 8px 7px 14px}
+.kbar .ph{flex:1;overflow:hidden;text-overflow:ellipsis}
+kbd{font:600 11.5px/1 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--panel)}
+/* command palette (cmd/ctrl + K) */
+dialog.kdlg{width:min(620px,94vw);margin-top:12vh;overflow:hidden}
+.kdlg input{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font-size:16px;background:var(--panel)}
+.kdlg input:focus{outline:0}
+.klist{max-height:min(420px,56vh);overflow:auto;padding:6px}
+.klist .kg{font-size:11.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:10px 10px 4px}
+.klist .ki{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer}
+.klist .ki .kl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.klist .ki .kh{font-size:12px;color:var(--muted);white-space:nowrap}
+.klist .ki.on{background:var(--accent);color:var(--accent-ink)} .klist .ki.on .kh{color:inherit;opacity:.75}
+.klist .none{padding:22px;text-align:center;color:var(--muted)}
+.kfoot{display:flex;gap:14px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.card.flash{outline:2px solid var(--accent);outline-offset:2px}
 .sigLink{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);
   color:var(--ink);text-decoration:none;font-weight:550}
 .sigLink:hover{border-color:var(--muted)}
@@ -62,18 +84,7 @@ button:active:not(:disabled){transform:scale(.97)}
 .bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .4s ease}
 button.danger{color:var(--bad)}
 button:disabled{opacity:.5;cursor:default}
-main{max-width:1280px;margin:0 auto;padding:20px 24px 120px}
-/* command bar: floats centred at the bottom, always in reach */
-.cmd{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;
-  width:max-content;max-width:calc(100% - 32px);padding:8px;background:var(--panel);border:1px solid var(--line);
-  border-radius:999px;box-shadow:0 10px 36px rgba(0,0,0,.22)}
-.cmd button,.cmd select{border-radius:999px;white-space:nowrap}
-.cmd .add{font-weight:600;padding:7px 15px}
-.cmd .stats{display:flex;gap:14px;padding:0 6px;font-size:13px;color:var(--muted);white-space:nowrap}
-.cmd .stats b{color:var(--ink);margin-left:4px}
-.cmd .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 0}
-.cmd select{width:auto;padding:7px 12px}
-.cmd #selInfo:empty{display:none}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 80px}
 /* drop invoices anywhere on the page */
 .dropzone{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 80%,transparent);
   backdrop-filter:blur(3px);pointer-events:none}
@@ -112,17 +123,26 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;bor
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
 .toast.show{opacity:1}
 @media (max-width:900px){ .card{grid-template-columns:1fr} .preview{border-right:0;border-bottom:1px solid var(--line);min-height:360px} .preview iframe{min-height:360px}
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr))} label.c2,label.c3,label.c4,label.c6,.section{grid-column:span 2} main{padding:16px 16px 190px} header{width:calc(100% - 32px)}
-  .cmd{flex-wrap:wrap;justify-content:center;border-radius:20px;width:calc(100% - 32px)} .cmd .sep{display:none} .cmd .stats{width:100%;justify-content:center}}
-@media (max-width:640px){ header h1{font-size:15px} .profileBtn .name,.profileBtn .chev{display:none} .profileBtn{padding:3px} .sigLink .label{display:none} }
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))} label.c2,label.c3,label.c4,label.c6,.section{grid-column:span 2} main{padding:16px} header.cmd{width:calc(100% - 32px);border-radius:22px} .cmd .sep{display:none} .cmd .stats{order:9;width:100%;justify-content:center;padding:2px 0 4px}}
+@media (max-width:1180px){ header.cmd{border-radius:22px} .profileBtn .name{display:none} .profileBtn{padding:3px 10px 3px 3px} .kbar .ph{display:none} .kbar{flex:0 0 auto;min-width:0} }
+@media (max-width:640px){ .profileBtn .chev{display:none} .profileBtn{padding:3px} .sigLink .label{display:none} .cmd .add .label{display:none} }
 </style>
 </head>
 <body>
-<header>
-  <div class="nav-left">
-    <a href="/sign" class="sigLink" title="Requisitions to sign">✍︎ <span class="label">Signatures</span><span class="count" id="sigCount" hidden></span></a>
-  </div>
-  <h1>Payment Requisitions</h1>
+<header class="cmd" id="cmd" role="toolbar" aria-label="Commands">
+  <a href="/sign" class="sigLink" title="Requisitions to sign">✍︎ <span class="label">Signatures</span><span class="count" id="sigCount" hidden></span></a>
+  <button class="kbar" id="kbarBtn" title="Search invoices or run a command"><span>⌕</span><span class="ph">Search or run a command…</span><kbd class="kkey">⌘K</kbd></button>
+  <button class="add" id="addBtn" title="Add invoice PDFs (or drop them anywhere)">＋<span class="label"> Add invoices</span></button>
+  <span class="sep"></span>
+  <span class="stats"><span>Invoices<b id="count">0</b></span><span>Total<b id="total">R 0.00</b></span><span>Ready<b id="ready">0</b></span><span id="selInfo"></span></span>
+  <span class="sep"></span>
+  <select id="groupSel" title="How to group invoices into requisitions">
+    <option value="supplier">One per supplier</option>
+    <option value="all">All on one requisition</option>
+    <option value="invoice">One per invoice</option>
+  </select>
+  <button class="primary" id="reqBtn">Make requisition</button>
+  <button class="primary" id="impBtn">Make import sheet</button>
   <div class="profile">
     <button class="profileBtn" id="profileBtn" aria-haspopup="true" aria-expanded="false">
       <span class="avatar" id="avatar">…</span><span class="name" id="whoami"></span><span class="chev">▾</span>
@@ -150,19 +170,11 @@ dialog .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;bor
   <details id="pastBox" style="margin-top:24px"><summary style="cursor:pointer;font-weight:600">My previous downloads</summary><div id="past" class="hint" style="margin-top:8px"></div></details>
 </main>
 
-<div class="cmd" id="cmd" role="toolbar" aria-label="Commands">
-  <button class="add" id="addBtn" title="Add invoice PDFs (or drop them anywhere)">＋ Add invoices</button>
-  <span class="sep"></span>
-  <span class="stats"><span>Invoices<b id="count">0</b></span><span>Total<b id="total">R 0.00</b></span><span>Ready<b id="ready">0</b></span><span id="selInfo"></span></span>
-  <span class="sep"></span>
-  <select id="groupSel" title="How to group invoices into requisitions">
-    <option value="supplier">One per supplier</option>
-    <option value="all">All on one requisition</option>
-    <option value="invoice">One per invoice</option>
-  </select>
-  <button class="primary" id="reqBtn">Make payment requisition</button>
-  <button class="primary" id="impBtn">Make import sheet</button>
-</div>
+<dialog class="kdlg" id="kDlg" aria-label="Command palette">
+  <input id="kIn" placeholder="Type a command, or search invoices by supplier, number or amount…" autocomplete="off" spellcheck="false">
+  <div class="klist" id="kList" role="listbox"></div>
+  <div class="kfoot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
+</dialog>
 <div class="dropzone" id="dropzone"><div>Drop invoice PDFs to add them<small>Each one is read and pre-filled for you to check</small></div></div>
 
 <dialog id="settingsDlg">
@@ -314,7 +326,7 @@ function render(){
 function updateSel(){
   const n = selected.size;
   $('#selInfo').innerHTML = n ? `Selected<b>${n}</b> <a href="#" id="selNone" style="font-size:12px">clear</a>` : '';
-  $('#reqBtn').textContent = n ? `Make payment requisition (${n})` : 'Make payment requisition';
+  $('#reqBtn').textContent = n ? `Make requisition (${n})` : 'Make requisition';
   $('#impBtn').textContent = n ? `Make import sheet (${n})` : 'Make import sheet';
   const x = $('#selNone'); if(x) x.onclick = e => { e.preventDefault(); selected.clear();
     document.querySelectorAll('.card .sel').forEach(c=>c.checked=false); updateSel(); };
@@ -518,6 +530,69 @@ $('#nuAdd').onclick = async () => {
     toast('User added'); ['#nuName','#nuUser','#nuPos','#nuPw'].forEach(x=>$(x).value=''); $('#nuAdmin').checked=false; loadUsers();
   }catch(err){ toast(err.message); }
 };
+
+// command palette: cmd/ctrl + K
+const kDlg = $('#kDlg'), kIn = $('#kIn'), kList = $('#kList');
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+document.querySelectorAll('.kkey').forEach(k => k.textContent = isMac ? '⌘K' : 'Ctrl K');
+let kItems = [], kOn = 0;
+function kCommands(){
+  const c = [], add = (group, label, run, hint='') => c.push({group, label, run, hint});
+  const pending = state.items.filter(i=>i.status!=='generated');
+  add('Actions', 'Add invoices', () => input.click(), 'Upload PDFs');
+  if(pending.length){
+    add('Actions', 'Make payment requisition', () => $('#reqBtn').click(), selected.size ? `${selected.size} selected` : `${pending.length} invoices`);
+    add('Actions', 'Make import sheet', () => $('#impBtn').click(), selected.size ? `${selected.size} selected` : `${pending.length} invoices`);
+    add('Actions', 'Select all invoices', () => { pending.forEach(i=>selected.add(i.id));
+      document.querySelectorAll('.card .sel').forEach(x=>{ if(selected.has(x.closest('.card').dataset.id)) x.checked = true; }); updateSel(); });
+  }
+  if(selected.size) add('Actions', 'Clear selection', () => $('#selNone')?.click());
+  for(const o of $('#groupSel').options)
+    add('Group requisitions', o.text, () => { $('#groupSel').value = o.value; $('#groupSel').dispatchEvent(new Event('change')); toast('Requisitions: ' + o.text); },
+        o.value === $('#groupSel').value ? 'current' : '');
+  add('Go to', 'Signatures', () => location.href = '/sign', state.to_sign ? `${state.to_sign} waiting for you` : '');
+  add('Go to', 'My previous downloads', () => { $('#pastBox').open = true; $('#pastBox').scrollIntoView({behavior:'smooth'}); });
+  add('Account', 'My settings', () => $('#settingsBtn').click());
+  add('Account', 'New batch', () => $('#clearBtn').click(), 'Clear the current invoices');
+  if(state.user?.is_admin) add('Account', 'Users', () => $('#usersBtn').click());
+  add('Account', 'Change password', () => $('#pwBtn').click());
+  add('Account', $('#themeBtn').textContent.replace(/^\W+/, ''), () => $('#themeBtn').click());
+  add('Account', 'Sign out', () => document.querySelector('.signout').click());
+  for(const it of state.items)
+    add('Invoices', [it.payee || it.original_name, it.invoice_number].filter(Boolean).join(' · '), () => {
+      const el = document.querySelector(`.card[data-id="${CSS.escape(it.id)}"]`); if(!el) return;
+      el.scrollIntoView({behavior:'smooth', block:'start'}); el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 1600);
+    }, money(it.amount));
+  return c;
+}
+function kRender(){
+  const words = kIn.value.toLowerCase().split(/\s+/).filter(Boolean);
+  kItems = kCommands().filter(k => { const t = (k.group+' '+k.label+' '+k.hint).toLowerCase(); return words.every(w => t.includes(w)); });
+  kOn = Math.min(kOn, Math.max(kItems.length-1, 0));
+  let last = '', h = '';
+  kItems.forEach((k, i) => {
+    if(k.group !== last){ h += `<div class="kg">${esc(k.group)}</div>`; last = k.group; }
+    h += `<div class="ki${i===kOn?' on':''}" role="option" data-i="${i}"><span class="kl">${esc(k.label)}</span><span class="kh">${esc(k.hint)}</span></div>`;
+  });
+  kList.innerHTML = h || '<div class="none">No matching commands or invoices</div>';
+  kList.querySelector('.ki.on')?.scrollIntoView({block:'nearest'});
+}
+function kOpen(){ if(kDlg.open) return; document.querySelectorAll('dialog[open]').forEach(d=>d.close()); setMenu(false);
+  kIn.value = ''; kOn = 0; kRender(); kDlg.showModal(); kIn.focus(); }
+function kRun(i){ const k = kItems[i]; if(!k) return; kDlg.close(); k.run(); }
+kIn.addEventListener('input', () => { kOn = 0; kRender(); });
+kIn.addEventListener('keydown', e => {
+  if(e.key==='ArrowDown'){ e.preventDefault(); kOn = (kOn+1) % Math.max(kItems.length,1); kRender(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); kOn = (kOn-1+kItems.length) % Math.max(kItems.length,1); kRender(); }
+  else if(e.key==='Enter'){ e.preventDefault(); kRun(kOn); }
+});
+kList.addEventListener('mousemove', e => { const r = e.target.closest('.ki'); if(r && +r.dataset.i !== kOn){ kOn = +r.dataset.i; kRender(); } });
+kList.addEventListener('click', e => { const r = e.target.closest('.ki'); if(r) kRun(+r.dataset.i); });
+kDlg.addEventListener('click', e => { if(e.target === kDlg) kDlg.close(); });  // click outside closes
+$('#kbarBtn').onclick = kOpen;
+document.addEventListener('keydown', e => {
+  if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase()==='k'){ e.preventDefault(); kDlg.open ? kDlg.close() : kOpen(); }
+});
 
 // profile menu
 const menu = $('#menu'), pbtn = $('#profileBtn');
