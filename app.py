@@ -56,6 +56,8 @@ PW_METHOD = "pbkdf2:sha256:600000"  # available on every Python build (scrypt is
 LOCKOUT = timedelta(minutes=15)
 
 app = Flask(__name__, static_folder=None, template_folder=os.path.join(HERE, "templates"))
+# changes whenever the icon drawing changes, so browsers fetch the new one instead of a cached copy
+app.jinja_env.globals["icon_v"] = hashlib.sha1(icons.SVG.encode()).hexdigest()[:8]
 # Page files normally live in templates/, but a GitHub web upload can drop them at the top
 # level - look in both places so either layout works.
 PAGE_DIRS = [os.path.join(HERE, "templates"), HERE]
