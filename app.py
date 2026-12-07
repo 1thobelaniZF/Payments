@@ -845,6 +845,8 @@ def signing_view(r, user, names):
             "can_preview": bool(data.get("spec")),
             "attachments": data.get("attachments", []),
             "can_remove": can_remove(r, user),
+            "can_restore": r["status"] == "removed" and r["owner"] == user["username"],
+            "removed": removal(data) if r["status"] == "removed" else None,
             "version": sum(1 for sl in data["slots"] if sl.get("signed_at"))}
 
 
@@ -852,6 +854,15 @@ def can_remove(r, user):
     """Only whoever made a requisition can take it out of signing (say it was made by mistake), and only
     while it is still being signed: a fully signed one is a finished record."""
     return r["owner"] == user["username"] and r["status"] != "complete"
+
+
+def removal(data):
+    """Who took a requisition out of signing, when, and what state it was in then."""
+    e = next((e for e in reversed(data["log"]) if e["what"].startswith("removed from signing")), None)
+    if not e:
+        return {"who": "", "at": "", "was": "signing"}
+    was = re.search(r"\(was (\w+)\)", e["what"])
+    return {"who": e["who"], "at": e["at"], "was": was.group(1) if was else "signing"}
 
 
 def involved(r, user):
@@ -880,7 +891,7 @@ def sign_page():
 def list_signing():
     """The requisitions you made or are named to sign, and where each is in the signing order."""
     names = {norm_name(r["name"]) for r in db.rows("SELECT name FROM users")}
-    rows = db.rows("SELECT * FROM signing WHERE status != ? ORDER BY created DESC LIMIT 500", ("removed",))
+    rows = db.rows("SELECT * FROM signing ORDER BY created DESC LIMIT 500")
     rows = [r for r in rows if involved(r, request.user)][:200]
     return jsonify(user=request.user, items=[signing_view(r, request.user, names) for r in rows])
 
@@ -1006,6 +1017,23 @@ def remove_signing(sid):
     data["log"].append({"at": now().isoformat(timespec="seconds"), "who": user["username"],
                         "what": f"removed from signing (was {r['status']})"})
     db.run("UPDATE signing SET data = ?, status = ? WHERE id = ?", (json.dumps(data), "removed", sid))
+    return jsonify(ok=True)
+
+
+@app.post("/api/signing/<sid>/restore")
+@login_required()
+def restore_signing(sid):
+    """Put a removed requisition back exactly where it was in the signing order."""
+    user = request.user
+    r, data = signing_row(sid)
+    if r["status"] != "removed":
+        return jsonify(ok=True)
+    if r["owner"] != user["username"]:
+        return jsonify(error="Only the person who made this requisition can restore it"), 403
+    was = removal(data)["was"]
+    data["log"].append({"at": now().isoformat(timespec="seconds"), "who": user["username"],
+                        "what": f"restored to signing (back to {was})"})
+    db.run("UPDATE signing SET data = ?, status = ? WHERE id = ?", (json.dumps(data), was, sid))
     return jsonify(ok=True)
 
 

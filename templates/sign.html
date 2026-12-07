@@ -21,7 +21,7 @@ header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var
 header h1{font-size:17px;margin:0;font-weight:650}
 a{color:var(--accent)}
 .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--line);color:var(--muted);white-space:nowrap}
-.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
 .spacer{flex:1}
 button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 13px;border-radius:8px;cursor:pointer}
 button:hover{border-color:var(--muted)}
@@ -104,8 +104,9 @@ label.chk input{margin-top:3px}
   <div class="tabs" id="tabs">
     <button data-f="mine">Waiting for me</button>
     <button data-f="signing">In progress</button>
-    <button data-f="complete">Fully signed</button>
+    <button data-f="complete">Completed</button>
     <button data-f="all">All</button>
+    <button data-f="removed">Removed</button>
   </div>
   <div id="list"><div class="empty">Loading…</div></div>
 </main>
@@ -186,7 +187,11 @@ async function load(){
   const mine = data.items.filter(i=>i.can_sign).length;
   if(filter==='mine' && !mine && !load._done) filter = 'signing';
   load._done = true;
+  const n = st => data.items.filter(i=>i.status===st).length;
   $('#tabs').querySelector('[data-f=mine]').textContent = `Waiting for me (${mine})`;
+  $('#tabs').querySelector('[data-f=signing]').textContent = `In progress (${n('signing')})`;
+  $('#tabs').querySelector('[data-f=complete]').textContent = `Completed (${n('complete')})`;
+  $('#tabs').querySelector('[data-f=removed]').textContent = `Removed (${n('removed')})`;
   render();
 }
 
@@ -212,21 +217,22 @@ function docsHtml(it, editable){
 
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.f===filter));
-  const items = data.items.filter(i => filter==='all' || (filter==='mine' ? i.can_sign : i.status===filter));
+  const items = data.items.filter(i => filter==='all' ? i.status!=='removed' : filter==='mine' ? i.can_sign : i.status===filter);
   $('#list').innerHTML = items.length ? items.map(it => `
     <div class="req" data-id="${it.id}">
       <div class="top"><span class="title">${esc(it.summary.payee)}</span>
         <span class="pill">${money(it.summary.total)}</span>
-        ${it.status==='complete' ? '<span class="pill ok">Fully signed</span>' : it.can_sign ? '<span class="pill warn">Your turn</span>' : ''}
+        ${it.status==='removed' ? '<span class="pill bad">Removed</span>' : it.status==='complete' ? '<span class="pill ok">Completed</span>' : it.can_sign ? '<span class="pill warn">Your turn</span>' : ''}
         <span class="spacer"></span></div>
-      <div class="meta">${esc(it.file_name)} · created by ${esc(it.owner_name)} on ${esc(when(it.created))}</div>
+      <div class="meta">${esc(it.file_name)} · created by ${esc(it.owner_name)} on ${esc(when(it.created))}${it.removed ? ` · removed${it.removed.who ? ' by '+esc(it.removed.who) : ''}${it.removed.at ? ' on '+esc(when(it.removed.at)) : ''}` : ''}</div>
       <div class="steps">${it.slots.map(sl=>stepHtml(sl, it)).join('')}</div>
       ${it.attachments.length ? `<div class="docs">📎 ${it.attachments.length} supporting document${it.attachments.length>1?'s':''}${docsHtml(it, false)}</div>` : ''}
       <div class="actions"><a href="/api/signing/${it.id}/file"><button>Download</button></a>
         ${it.attachments.length ? `<a href="/api/signing/${it.id}/pack.zip"><button>Download all (.zip)</button></a>` : ''}
         ${it.can_preview ? '<button data-act="preview">Preview</button>' : ''}
-        ${it.can_remove ? '<button data-act="remove" class="danger" title="Take this requisition out of signing">Remove</button>' : ''}
-        <button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Review & sign':'View'}</button></div>
+        ${it.can_remove && it.status!=='removed' ? '<button data-act="remove" class="danger" title="Take this requisition out of signing">Remove</button>' : ''}
+        ${it.can_restore ? '<button data-act="restore" title="Put it back where it was in the signing order">Restore</button>' : ''}
+        ${it.status==='removed' ? '' : `<button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Review & sign':'View'}</button>`}</div>
     </div>`).join('') : `<div class="empty">${filter==='mine' ? 'Nothing is waiting for your signature.' : 'Nothing here yet.'}</div>`;
 }
 
@@ -237,13 +243,19 @@ $('#list').onclick = e => {
   if(act==='view') openSign(id);
   if(act==='preview') openPreview(id);
   if(act==='remove') removeReq(id, e.target);
+  if(act==='restore') restoreReq(id, e.target);
 };
+async function restoreReq(id, btn){
+  btn.disabled = true;
+  try{ await api(`/api/signing/${id}/restore`, {method:'POST'}); await load(); toast('Restored - it is back in the signing order'); }
+  catch(x){ btn.disabled = false; toast(x.message); }
+}
 async function removeReq(id, btn){
   const it = data.items.find(i=>i.id===id);
   const signed = it.slots.filter(s=>s.signed_at).length;
   if(!confirm(`Remove "${it.summary.payee}" (${money(it.summary.total)}) from signing?\n\n`
     + (signed ? `${signed} signature${signed>1?'s have':' has'} already been added. ` : '')
-    + 'Nobody will be able to sign it after this. The file stays under Previous downloads.')) return;
+    + 'Nobody will be able to sign it while it is removed. You can put it back from the Removed tab.')) return;
   btn.disabled = true;
   try{
     await api(`/api/signing/${id}`, {method:'DELETE'});
