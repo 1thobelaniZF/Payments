@@ -844,7 +844,16 @@ def signing_view(r, user, names):
             "can_sign": bool(nxt) and norm_name(nxt["name"]) == norm_name(user["name"]),
             "can_preview": bool(data.get("spec")),
             "attachments": data.get("attachments", []),
+            "can_remove": can_remove(r, user),
             "version": sum(1 for sl in data["slots"] if sl.get("signed_at"))}
+
+
+def can_remove(r, user):
+    """Whoever made a requisition can take it out of signing (say it was made by mistake); admins can
+    remove any. A fully signed one is a finished record, so only an admin can remove that."""
+    if user["is_admin"]:
+        return True
+    return r["owner"] == user["username"] and r["status"] != "complete"
 
 
 def waiting_for(user):
@@ -864,7 +873,7 @@ def sign_page():
 def list_signing():
     """Everyone can see every requisition and where it is in the signing order."""
     names = {norm_name(r["name"]) for r in db.rows("SELECT name FROM users")}
-    rows = db.rows("SELECT * FROM signing ORDER BY created DESC LIMIT 200")
+    rows = db.rows("SELECT * FROM signing WHERE status != ? ORDER BY created DESC LIMIT 200", ("removed",))
     return jsonify(user=request.user, items=[signing_view(r, request.user, names) for r in rows])
 
 
@@ -926,6 +935,8 @@ def sign(sid):
     if not r:
         abort(404)
     data = json.loads(r["data"])
+    if r["status"] == "removed":
+        return jsonify(error="This requisition was removed from signing"), 400
     sl = next_slot(data)
     if not sl:
         return jsonify(error="This requisition is already fully signed"), 400
@@ -971,6 +982,23 @@ ATTACH_TYPES = {  # what people may add alongside a requisition
 MAX_ATTACHMENTS = 20
 
 
+@app.delete("/api/signing/<sid>")
+@login_required()
+def remove_signing(sid):
+    """Take a requisition out of signing. It is hidden, not erased: the row and its log stay in the
+    database, and the file stays under Previous downloads."""
+    user = request.user
+    r, data = signing_row(sid)
+    if r["status"] == "removed":
+        return jsonify(ok=True)
+    if not can_remove(r, user):
+        return jsonify(error="Only the person who made this requisition, or an admin, can remove it"), 403
+    data["log"].append({"at": now().isoformat(timespec="seconds"), "who": user["username"],
+                        "what": f"removed from signing (was {r['status']})"})
+    db.run("UPDATE signing SET data = ?, status = ? WHERE id = ?", (json.dumps(data), "removed", sid))
+    return jsonify(ok=True)
+
+
 def signing_row(sid):
     r = db.row("SELECT * FROM signing WHERE id = ?", (sid,))
     if not r:
@@ -985,7 +1013,7 @@ def add_attachment(sid):
     user = request.user
     r, data = signing_row(sid)
     sl = next_slot(data)
-    if not sl or norm_name(sl["name"]) != norm_name(user["name"]):
+    if r["status"] == "removed" or not sl or norm_name(sl["name"]) != norm_name(user["name"]):
         return jsonify(error="You can add documents while it's your turn to sign"), 403
     f = request.files.get("file")
     if not f or not f.filename:
