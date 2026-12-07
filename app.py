@@ -849,11 +849,18 @@ def signing_view(r, user, names):
 
 
 def can_remove(r, user):
-    """Whoever made a requisition can take it out of signing (say it was made by mistake); admins can
-    remove any. A fully signed one is a finished record, so only an admin can remove that."""
-    if user["is_admin"]:
-        return True
+    """Only whoever made a requisition can take it out of signing (say it was made by mistake), and only
+    while it is still being signed: a fully signed one is a finished record."""
     return r["owner"] == user["username"] and r["status"] != "complete"
+
+
+def involved(r, user):
+    """You see a requisition if you made it or you are one of the people named to sign it.
+    (Admins can still open any one by its direct link; it just isn't listed for them.)"""
+    if r["owner"] == user["username"]:
+        return True
+    me = norm_name(user["name"])
+    return any(norm_name(sl["name"]) == me for sl in json.loads(r["data"])["slots"])
 
 
 def waiting_for(user):
@@ -871,16 +878,19 @@ def sign_page():
 @app.get("/api/signing")
 @login_required()
 def list_signing():
-    """Everyone can see every requisition and where it is in the signing order."""
+    """The requisitions you made or are named to sign, and where each is in the signing order."""
     names = {norm_name(r["name"]) for r in db.rows("SELECT name FROM users")}
-    rows = db.rows("SELECT * FROM signing WHERE status != ? ORDER BY created DESC LIMIT 200", ("removed",))
+    rows = db.rows("SELECT * FROM signing WHERE status != ? ORDER BY created DESC LIMIT 500", ("removed",))
+    rows = [r for r in rows if involved(r, request.user)][:200]
     return jsonify(user=request.user, items=[signing_view(r, request.user, names) for r in rows])
 
 
 @app.get("/api/signing/<sid>/file")
 @login_required()
 def signing_file(sid):
-    r = db.row("SELECT file_id, data FROM signing WHERE id = ?", (sid,))
+    r = db.row("SELECT file_id, owner, data FROM signing WHERE id = ?", (sid,))
+    if r and not (involved(r, request.user) or request.user["is_admin"]):
+        abort(404)
     f = r and db.row("SELECT name, mime, data FROM files WHERE id = ?", (r["file_id"],))
     if not f:
         abort(404)
@@ -992,7 +1002,7 @@ def remove_signing(sid):
     if r["status"] == "removed":
         return jsonify(ok=True)
     if not can_remove(r, user):
-        return jsonify(error="Only the person who made this requisition, or an admin, can remove it"), 403
+        return jsonify(error="Only the person who made this requisition can remove it, while it's still being signed"), 403
     data["log"].append({"at": now().isoformat(timespec="seconds"), "who": user["username"],
                         "what": f"removed from signing (was {r['status']})"})
     db.run("UPDATE signing SET data = ?, status = ? WHERE id = ?", (json.dumps(data), "removed", sid))
@@ -1001,7 +1011,7 @@ def remove_signing(sid):
 
 def signing_row(sid):
     r = db.row("SELECT * FROM signing WHERE id = ?", (sid,))
-    if not r:
+    if not r or not (involved(r, request.user) or request.user["is_admin"]):
         abort(404)
     return r, json.loads(r["data"])
 
