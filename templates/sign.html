@@ -30,10 +30,33 @@ button:disabled{opacity:.5;cursor:default}
 main{max-width:1100px;margin:0 auto;padding:20px 24px 80px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.req{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
-.req .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.req .title{font-weight:650;font-size:15px}
-.req .meta{color:var(--muted);font-size:13px;margin-top:2px}
+/* compact list: one row per requisition, click a row for its details */
+.rlist{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rhead,.rrow{display:grid;grid-template-columns:minmax(0,2.2fr) 120px minmax(0,1.3fr) 118px 112px 136px;gap:14px;align-items:center;padding:0 16px}
+.rhead{height:36px;font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);background:var(--bg)}
+.req{border-bottom:1px solid var(--line)} .req:last-child{border-bottom:0}
+.rrow{min-height:56px;cursor:pointer}
+.rrow:hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.req.open .rrow{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.rrow .payee{min-width:0} .rrow .payee b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rrow .payee small,.rrow .by small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow .amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rrow .by{min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.prog i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line);display:inline-block}
+.prog i.d{background:var(--ok);border-color:var(--ok)} .prog i.n{border-color:var(--warn);background:var(--warn-bg)}
+.prog span{margin-left:4px;font-variant-numeric:tabular-nums}
+.rrow .go{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.rrow .go button{padding:5px 12px;font-size:13px}
+.chev{color:var(--muted);font-size:12px;transition:transform .15s;width:14px;text-align:center}
+.req.open .chev{transform:rotate(90deg)}
+.rmore{display:none;padding:2px 16px 16px}
+.req.open .rmore{display:block}
+.rmore .meta{color:var(--muted);font-size:13px;margin-top:6px}
+@media (max-width:820px){ .rhead{display:none}
+  .rrow{grid-template-columns:1fr auto;grid-template-areas:"p a" "b s" "g g";row-gap:6px;padding:12px 14px}
+  .rrow .payee{grid-area:p} .rrow .amt{grid-area:a} .rrow .by{grid-area:b} .rrow .prog{grid-area:s;justify-content:flex-end}
+  .rrow .stat{display:none} .rrow .go{grid-area:g} }
 .steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .step{border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:200px;flex:1;font-size:13px}
 .step b{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
@@ -218,32 +241,50 @@ function docsHtml(it, editable){
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.f===filter));
   const items = data.items.filter(i => filter==='all' ? i.status!=='removed' : filter==='mine' ? i.can_sign : i.status===filter);
-  $('#list').innerHTML = items.length ? items.map(it => `
-    <div class="req" data-id="${it.id}">
-      <div class="top"><span class="title">${esc(it.summary.payee)}</span>
-        <span class="pill">${money(it.summary.total)}</span>
-        ${it.status==='removed' ? '<span class="pill bad">Removed</span>' : it.status==='complete' ? '<span class="pill ok">Completed</span>' : it.can_sign ? '<span class="pill warn">Your turn</span>' : ''}
-        <span class="spacer"></span></div>
-      <div class="meta">${esc(it.file_name)} · created by ${esc(it.owner_name)} on ${esc(when(it.created))}${it.removed ? ` · removed${it.removed.who ? ' by '+esc(it.removed.who) : ''}${it.removed.at ? ' on '+esc(when(it.removed.at)) : ''}` : ''}</div>
-      <div class="steps">${it.slots.map(sl=>stepHtml(sl, it)).join('')}</div>
-      ${it.attachments.length ? `<div class="docs">📎 ${it.attachments.length} supporting document${it.attachments.length>1?'s':''}${docsHtml(it, false)}</div>` : ''}
-      <div class="actions"><a href="/api/signing/${it.id}/file"><button>Download</button></a>
-        ${it.attachments.length ? `<a href="/api/signing/${it.id}/pack.zip"><button>Download all (.zip)</button></a>` : ''}
-        ${it.can_preview ? '<button data-act="preview">Preview</button>' : ''}
-        ${it.can_remove && it.status!=='removed' ? '<button data-act="remove" class="danger" title="Take this requisition out of signing">Remove</button>' : ''}
-        ${it.can_restore ? '<button data-act="restore" title="Put it back where it was in the signing order">Restore</button>' : ''}
-        ${it.status==='removed' ? '' : `<button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Review & sign':'View'}</button>`}</div>
-    </div>`).join('') : `<div class="empty">${filter==='mine' ? 'Nothing is waiting for your signature.' : 'Nothing here yet.'}</div>`;
+  const status = it => it.status==='removed' ? '<span class="pill bad">Removed</span>'
+    : it.status==='complete' ? '<span class="pill ok">Completed</span>'
+    : it.can_sign ? '<span class="pill warn">Your turn</span>' : '<span class="pill">In progress</span>';
+  const prog = it => { const n = it.slots.filter(x=>x.signed_at).length;
+    return `<span class="prog" title="${esc(it.slots.map(x=>(x.signed_at?'✓ ':'')+x.label+': '+(x.signed_name||x.name)).join('\n'))}">`
+      + it.slots.map(x=>`<i class="${x.signed_at?'d':it.next===x.slot?'n':''}"></i>`).join('') + `<span>${n}/${it.slots.length}</span></span>`; };
+  $('#list').innerHTML = items.length ? `<div class="rlist"><div class="rhead"><span>Payee</span><span style="text-align:right">Amount</span>
+      <span>Created by</span><span>Signed</span><span>Status</span><span></span></div>` + items.map(it => `
+    <div class="req${openIds.has(it.id)?' open':''}" data-id="${it.id}">
+      <div class="rrow" data-act="toggle">
+        <span class="payee"><b>${esc(it.summary.payee)}</b><small>${esc(it.file_name)}</small></span>
+        <span class="amt">${money(it.summary.total)}</span>
+        <span class="by">${esc(it.owner_name)}<small>${esc(when(it.created))}</small></span>
+        ${prog(it)}
+        <span class="stat">${status(it)}</span>
+        <span class="go">${it.status==='removed' ? (it.can_restore ? '<button data-act="restore">Restore</button>' : '')
+          : `<button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Sign':'View'}</button>`}<span class="chev">›</span></span>
+      </div>
+      <div class="rmore">
+        <div class="steps">${it.slots.map(sl=>stepHtml(sl, it)).join('')}</div>
+        ${it.attachments.length ? `<div class="docs">📎 ${it.attachments.length} supporting document${it.attachments.length>1?'s':''}${docsHtml(it, false)}</div>` : ''}
+        ${it.removed ? `<div class="meta">Removed${it.removed.who ? ' by '+esc(it.removed.who) : ''}${it.removed.at ? ' on '+esc(when(it.removed.at)) : ''}</div>` : ''}
+        <div class="actions"><a href="/api/signing/${it.id}/file"><button>Download</button></a>
+          ${it.attachments.length ? `<a href="/api/signing/${it.id}/pack.zip"><button>Download all (.zip)</button></a>` : ''}
+          ${it.can_preview ? '<button data-act="preview">Preview</button>' : ''}
+          ${it.can_remove && it.status!=='removed' ? '<button data-act="remove" class="danger" title="Take this requisition out of signing">Remove</button>' : ''}
+          ${it.can_restore ? '<button data-act="restore" title="Put it back where it was in the signing order">Restore</button>' : ''}
+          ${it.status==='removed' ? '' : `<button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Review & sign':'View'}</button>`}</div>
+      </div>
+    </div>`).join('') + '</div>' : `<div class="empty">${filter==='mine' ? 'Nothing is waiting for your signature.' : 'Nothing here yet.'}</div>`;
 }
 
 $('#tabs').onclick = e => { const f = e.target.dataset.f; if(f){ filter = f; render(); } };
+const openIds = new Set();
 $('#list').onclick = e => {
-  const act = e.target.dataset.act; if(!act) return;
-  const id = e.target.closest('.req').dataset.id;
+  if(e.target.closest('a')) return;  // download links
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  const act = el.dataset.act;
+  const id = el.closest('.req').dataset.id;
+  if(act==='toggle'){ openIds.has(id) ? openIds.delete(id) : openIds.add(id); el.closest('.req').classList.toggle('open'); return; }
   if(act==='view') openSign(id);
   if(act==='preview') openPreview(id);
-  if(act==='remove') removeReq(id, e.target);
-  if(act==='restore') restoreReq(id, e.target);
+  if(act==='remove') removeReq(id, el);
+  if(act==='restore') restoreReq(id, el);
 };
 async function restoreReq(id, btn){
   btn.disabled = true;
