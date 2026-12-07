@@ -841,7 +841,7 @@ def signing_view(r, user, names):
     return {"id": r["id"], "created": r["created"], "status": r["status"], "owner": r["owner"],
             "owner_name": data["owner_name"], "file_name": data["file_name"], "summary": data["summary"],
             "slots": data["slots"], "next": nxt and nxt["slot"],
-            "can_sign": bool(nxt) and norm_name(nxt["name"]) == norm_name(user["name"]),
+            "can_sign": r["status"] == "signing" and bool(nxt) and norm_name(nxt["name"]) == norm_name(user["name"]),
             "can_preview": bool(data.get("spec")),
             "attachments": data.get("attachments", []),
             "can_remove": can_remove(r, user),

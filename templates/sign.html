@@ -30,6 +30,9 @@ button:disabled{opacity:.5;cursor:default}
 main{max-width:1100px;margin:0 auto;padding:20px 24px 80px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button{display:inline-flex;align-items:center;gap:7px}
+.tabs .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
+  border:1.5px solid currentColor;font-size:11.5px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
 /* compact list: one row per requisition, click a row for its details */
 .rlist{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .rhead,.rrow{display:grid;grid-template-columns:minmax(0,2.2fr) 120px minmax(0,1.3fr) 118px 112px 136px;gap:14px;align-items:center;padding:0 16px}
@@ -125,7 +128,7 @@ label.chk input{margin-top:3px}
 </header>
 <main>
   <div class="tabs" id="tabs">
-    <button data-f="mine">Waiting for me</button>
+    <button data-f="mine">Pending</button>
     <button data-f="signing">In progress</button>
     <button data-f="complete">Completed</button>
     <button data-f="all">All</button>
@@ -211,10 +214,9 @@ async function load(){
   if(filter==='mine' && !mine && !load._done) filter = 'signing';
   load._done = true;
   const n = st => data.items.filter(i=>i.status===st).length;
-  $('#tabs').querySelector('[data-f=mine]').textContent = `Waiting for me (${mine})`;
-  $('#tabs').querySelector('[data-f=signing]').textContent = `In progress (${n('signing')})`;
-  $('#tabs').querySelector('[data-f=complete]').textContent = `Completed (${n('complete')})`;
-  $('#tabs').querySelector('[data-f=removed]').textContent = `Removed (${n('removed')})`;
+  const tab = (f, label, k) => $('#tabs').querySelector(`[data-f=${f}]`).innerHTML = `${label}<span class="badge">${k}</span>`;
+  tab('mine', 'Pending', mine); tab('signing', 'In progress', n('signing'));
+  tab('complete', 'Completed', n('complete')); tab('removed', 'Removed', n('removed'));
   render();
 }
 
@@ -270,7 +272,7 @@ function render(){
           ${it.can_restore ? '<button data-act="restore" title="Put it back where it was in the signing order">Restore</button>' : ''}
           ${it.status==='removed' ? '' : `<button data-act="view" class="${it.can_sign?'primary':''}">${it.can_sign?'Review & sign':'View'}</button>`}</div>
       </div>
-    </div>`).join('') + '</div>' : `<div class="empty">${filter==='mine' ? 'Nothing is waiting for your signature.' : 'Nothing here yet.'}</div>`;
+    </div>`).join('') + '</div>' : `<div class="empty">${filter==='mine' ? 'Nothing is pending your signature.' : 'Nothing here yet.'}</div>`;
 }
 
 $('#tabs').onclick = e => { const f = e.target.dataset.f; if(f){ filter = f; render(); } };
